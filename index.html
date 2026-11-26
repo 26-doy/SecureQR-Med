@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SecureQR-Med: one Medical ID, one QR code, records that update</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eeec;--surface:#f6f8f7;--ink:#0f1b2d;--mute:#4d5b6b;--line:rgba(15,27,45,.14);--red:#d6362b;--cell:#0f1b2d;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:48px;--r1:8px;--r2:16px;--r3:24px;
+  --out:cubic-bezier(.16,1,.3,1);--spring:cubic-bezier(.34,1.56,.64,1);--in:cubic-bezier(.7,0,.84,0);
+  --sec:clamp(80px,12vh,160px);--gut:clamp(20px,5vw,64px);
+  --display:'Bricolage Grotesque',Georgia,sans-serif;--body:'Instrument Sans',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1620;--surface:#152130;--ink:#e9eeec;--mute:#9aa8b6;--line:rgba(233,238,236,.12);--cell:#e9eeec;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1620;--surface:#152130;--ink:#e9eeec;--mute:#9aa8b6;--line:rgba(233,238,236,.12);--cell:#e9eeec;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z-index:50;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{max-width:1360px;margin:0 auto;padding:0 var(--gut)}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.03em;line-height:1.05;text-wrap:balance}
+p{max-width:65ch}
+/* nav */
+nav{display:flex;justify-content:space-between;align-items:center;padding:var(--s4) 0}
+.mark{font:800 1.25rem var(--display);letter-spacing:-.03em}
+.mark i{font-style:normal;color:var(--red)}
+nav ul{display:flex;gap:var(--s4);list-style:none;padding:0}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:.95rem;position:relative;display:inline-block}
+nav a::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1.5px;background:var(--ink);clip-path:inset(0 100% 0 0);transition:clip-path 400ms var(--out)}
+nav a:hover::after{clip-path:inset(0 0 0 0)}
+@media(max-width:640px){nav ul{display:none}}
+/* hero */
+.hero{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--s4);padding:clamp(24px,6vh,72px) 0 var(--sec);align-items:start}
+.hero .txt{grid-column:1/8}
+.hero .card{grid-column:8/13}
+@media(max-width:900px){.hero .txt,.hero .card{grid-column:1/-1}}
+h1{font-size:clamp(2.4rem,6.2vw,5.6rem);font-weight:800}
+h1 .ln{display:block;overflow:hidden;padding-bottom:.08em}
+h1 .ln span{display:block;transform:translateY(108%);transition:transform 1000ms var(--out)}
+.go h1 .ln span{transform:none}
+h1 .ln:nth-child(2) span{transition-delay:90ms}h1 .ln:nth-child(3) span{transition-delay:180ms}
+.lede{margin-top:var(--s4);font-size:1.2rem;color:var(--mute);opacity:0;transform:translateY(12px);transition:opacity 700ms var(--out) 500ms,transform 700ms var(--out) 500ms}
+.go .lede,.go .ctas{opacity:1;transform:none}
+.ctas{margin-top:var(--s4);display:flex;gap:var(--s3);flex-wrap:wrap;opacity:0;transform:translateY(12px);transition:opacity 700ms var(--out) 620ms,transform 700ms var(--out) 620ms}
+.btn{display:inline-flex;gap:10px;align-items:center;padding:14px 22px;border-radius:var(--r2);background:var(--ink);color:var(--bg);font:600 1rem var(--body);border:0;cursor:pointer;text-decoration:none;transition:transform 200ms var(--spring)}
+.btn:active{transform:scale(.97)}
+.btn svg{transition:transform 200ms var(--out)}.btn:hover svg{transform:translateX(4px)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+/* id card */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);padding:var(--s4);box-shadow:0 1px 0 var(--line),0 24px 48px -28px rgba(15,27,45,.35);transform-style:preserve-3d;will-change:transform;position:relative;overflow:hidden}
+.card .sheen{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.35),transparent 45%);opacity:0;transition:opacity 300ms var(--out)}
+.card:hover .sheen{opacity:.5}
+.id{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s3)}
+.id b{font:700 1.5rem var(--display);letter-spacing:-.02em}
+.tag{font-size:.8rem;color:var(--mute)}
+.qr{display:grid;grid-template-columns:repeat(25,1fr);aspect-ratio:1;background:#fff;padding:12px;border-radius:var(--r2);gap:0}
+.qr i{background:transparent;opacity:0;transform:scale(.2);transition:opacity 500ms var(--out),transform 500ms var(--out);transition-delay:calc(var(--d)*1ms + 300ms)}
+.qr i.on{background:#0f1b2d}
+.go .qr i{opacity:1;transform:none}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin:var(--s3) 0;padding:var(--s3) 0;border-block:1px solid var(--line)}
+.facts dt{font-size:.8rem;color:var(--mute)}.facts dd{font:700 1.15rem var(--display);margin:0}
+.facts .same{color:var(--red)}
+.pin{display:flex;gap:var(--s2)}
+.pin input{flex:1;min-width:0;padding:12px 14px;border-radius:var(--r1);border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 1rem var(--body);letter-spacing:.3em}
+.pin .btn{padding:12px 18px}
+.hint{font-size:.82rem;color:var(--mute);margin-top:var(--s2)}
+.recs{list-style:none;padding:0;margin:var(--s3) 0 0;display:grid;gap:var(--s2)}
+.recs li{padding:12px 14px;border-radius:var(--r1);background:var(--bg);font-size:.95rem;animation:ins 600ms var(--out)}
+.recs li b{display:block;font-weight:600}
+.recs.locked li{color:transparent;text-shadow:none;position:relative;user-select:none}
+.recs.locked li::after{content:"Locked. Enter the PIN to read this record.";position:absolute;left:14px;top:12px;color:var(--mute)}
+@keyframes ins{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+/* sections */
+section{padding:var(--sec) 0;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--s4)}
+.grid .l{grid-column:1/5}.grid .r{grid-column:6/13}
+@media(max-width:900px){.grid .l,.grid .r{grid-column:1/-1}}
+h2{font-size:clamp(2rem,4.2vw,3.6rem);font-weight:700}
+.sticky{position:sticky;top:var(--s5)}
+.rv{clip-path:inset(0 0 100% 0);transform:translateY(24px);transition:clip-path 700ms var(--out),transform 700ms var(--out)}
+.rv.in{clip-path:inset(0 0 -10% 0);transform:none}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s4);margin-top:var(--s5)}
+.big div{border-top:1px solid var(--ink);padding-top:var(--s3)}
+.big strong{display:block;font:800 clamp(2.6rem,6vw,5rem) var(--display);letter-spacing:-.04em;line-height:1}
+.big span{color:var(--mute);font-size:.95rem}
+@media(max-width:640px){.big{grid-template-columns:1fr}}
+.paper p+p{margin-top:var(--s3)}
+/* flow */
+ol.flow{list-style:none;padding:0;counter-reset:s}
+ol.flow li{counter-increment:s;display:grid;grid-template-columns:56px 1fr;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+ol.flow li::before{content:counter(s);font:700 1.6rem var(--display);color:var(--mute)}
+ol.flow li.red::before{color:var(--red)}
+ol.flow b{font-weight:600}
+/* table */
+.tw{overflow-x:auto;margin-top:var(--s5);border:1px solid var(--line);border-radius:var(--r2)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.98rem}
+th,td{text-align:left;padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td:last-child,th:last-child{background:var(--surface);font-weight:600}
+tr:last-child td{border-bottom:0}
+/* marquee */
+.mq{overflow:hidden;border-block:1px solid var(--line);padding:var(--s3) 0;margin-top:var(--s5)}
+.mq:hover .tk,.mq:focus-within .tk{animation-play-state:paused}
+.tk{display:flex;gap:var(--s5);width:max-content;animation:tk 40s linear infinite;font:700 clamp(1.4rem,3vw,2.4rem) var(--display);letter-spacing:-.02em}
+.tk span{white-space:nowrap}.tk span::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-left:var(--s5)}
+@keyframes tk{to{transform:translateX(-50%)}}
+.team{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s4);margin-top:var(--s5)}
+.team b{display:block;font:700 1.3rem var(--display)}
+.team span{color:var(--mute);font-size:.95rem}
+@media(max-width:700px){.team{grid-template-columns:1fr}}
+footer{padding:var(--s5) 0;border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.dot{position:fixed;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--red);pointer-events:none;z-index:60;transition:scale 250ms var(--spring);display:none}
+@media(hover:hover) and (pointer:fine){.dot.on{display:block}}
+.dot.big2{scale:3.2;opacity:.35}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  h1 .ln span,.rv,.lede,.ctas,.qr i{transform:none!important;opacity:1!important;clip-path:none!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="dot" id="dot" aria-hidden="true"></div>
+<div class="wrap">
+<nav aria-label="Main">
+  <div class="mark">SecureQR<i>-</i>Med</div>
+  <ul><li><a href="#why">The problem</a></li><li><a href="#flow">How it works</a></li><li><a href="#compare">Compared</a></li><li><a href="#next">What’s next</a></li><li><a href="#team">Team</a></li></ul>
+</nav>
+
+<header class="hero" id="top">
+  <div class="txt">
+    <h1 aria-label="One ID for life. One code that never changes. Records that always do.">
+      <span class="ln" aria-hidden="true"><span>One ID for life.</span></span>
+      <span class="ln" aria-hidden="true"><span>One code that never changes.</span></span>
+      <span class="ln" aria-hidden="true"><span>Records that always do.</span></span>
+    </h1>
+    <p class="lede">SecureQR-Med gives every patient a permanent Medical ID tied to a QR code. Visits, history and allergies get added over time. The ID and the code stay exactly the same.</p>
+    <div class="ctas">
+      <a class="btn mag" href="#card">Try the live card <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+      <a class="btn ghost mag" href="#flow">See the workflow</a>
+    </div>
+  </div>
+
+  <article class="card" id="card" aria-label="Interactive patient card demo">
+    <div class="sheen"></div>
+    <div class="id"><b>SQM-12345</b><span class="tag">Sample patient</span></div>
+    <div class="qr" id="qr" role="img" aria-label="Illustrative QR pattern generated from the Medical ID"></div>
+    <dl class="facts">
+      <div><dt>QR fingerprint</dt><dd class="same" id="fp">–</dd></div>
+      <div><dt>Records on file</dt><dd id="cnt">2</dd></div>
+    </dl>
+    <form class="pin" id="pinf" autocomplete="off">
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" aria-label="PIN">
+      <button class="btn" type="submit">Unlock</button>
+    </form>
+    <p class="hint" id="hint">Demo PIN is 1234. Without it, records stay hidden.</p>
+    <ul class="recs locked" id="recs"></ul>
+    <button class="btn" id="add" style="margin-top:16px;width:100%;justify-content:center" disabled>Add a doctor visit</button>
+    <p class="hint">Illustrative pattern, not a scannable code. Sample data only.</p>
+  </article>
+</header>
+</div>
+
+<section id="why"><div class="wrap grid">
+  <div class="l"><h2 class="rv">Medical history shouldn’t depend on which file cabinet you’re standing near.</h2></div>
+  <div class="r paper">
+    <p class="rv">Paper files get misplaced or damaged. Old records take time to find. When a patient moves between hospitals, each one starts from nothing, and in an emergency nobody has the history in front of them.</p>
+    <p class="rv">Basic digital systems help, but each one names patients its own way and keeps records inside its own application. A QR code alone doesn’t fix that either: it identifies a record without protecting it. SecureQR-Med pairs a permanent ID and QR code with controlled access.</p>
+    <div class="big">
+      <div class="rv"><strong data-n="7">0</strong><span>functional requirements</span></div>
+      <div class="rv"><strong data-n="8">0</strong><span>modules, each with one job</span></div>
+      <div class="rv"><strong data-n="12">0</strong><span>planned future upgrades</span></div>
+    </div>
+  </div>
+</div>
+<div class="mq" aria-label="Project keywords"><div class="tk"><span>Permanent Medical ID</span><span>QR identification</span><span>Doctor visit records</span><span>PIN-based access</span><span>Medical history</span><span>Modular design</span><span>Permanent Medical ID</span><span>QR identification</span><span>Doctor visit records</span><span>PIN-based access</span><span>Medical history</span><span>Modular design</span></div></div>
+</section>
+
+<section id="flow"><div class="wrap grid">
+  <div class="l"><div class="sticky"><h2>From first registration to the record on screen.</h2><p style="margin-top:16px;color:var(--mute)">The same ten steps every time. The ID is created once at step four and never touched again.</p></div></div>
+  <div class="r"><ol class="flow">
+    <li class="rv"><div><b>Open the app</b><br>Staff open SecureQR-Med.</div></li>
+    <li class="rv"><div><b>Sign in</b><br>A password or PIN, when authentication is on.</div></li>
+    <li class="rv"><div><b>Register the patient</b><br>Name, age, gender and contact details.</div></li>
+    <li class="rv red"><div><b>Generate the Medical ID</b><br>A unique, permanent number for this patient.</div></li>
+    <li class="rv red"><div><b>Generate the QR code</b><br>Linked to that ID, and the only one this patient gets.</div></li>
+    <li class="rv"><div><b>Store the record</b><br>Saved with C file handling in the prototype.</div></li>
+    <li class="rv"><div><b>Add history and visits</b><br>Conditions, allergies, doctor, date, diagnosis.</div></li>
+    <li class="rv"><div><b>Search by ID or scan</b><br>Either route finds the same record.</div></li>
+    <li class="rv"><div><b>Identify the record</b><br>The system matches the ID to the right patient.</div></li>
+    <li class="rv"><div><b>View or update</b><br>Authorized users read and edit. The ID stays put.</div></li>
+  </ol></div>
+</div></section>
+
+<section id="compare"><div class="wrap">
+  <h2 class="rv" style="max-width:18ch">What changes, side by side.</h2>
+  <div class="tw rv"><table>
+    <thead><tr><th>Feature</th><th>Paper-based</th><th>Basic digital</th><th>SecureQR-Med</th></tr></thead>
+    <tbody>
+      <tr><td>Record storage</td><td>Physical files</td><td>Digital storage</td><td>Digital storage</td></tr>
+      <tr><td>Patient identification</td><td>Manual</td><td>Patient ID</td><td>Permanent Medical ID</td></tr>
+      <tr><td>QR code integration</td><td>No</td><td>Optional</td><td>Built in</td></tr>
+      <tr><td>Record updating</td><td>Manual</td><td>Digital</td><td>Digital, ID unchanged</td></tr>
+      <tr><td>Medical history</td><td>Paper records</td><td>Digital records</td><td>Organized digital records</td></tr>
+      <tr><td>Record search</td><td>Manual</td><td>Application-based</td><td>Medical ID or QR</td></tr>
+      <tr><td>Authentication</td><td>Physical access</td><td>Depends on system</td><td>Password or PIN</td></tr>
+    </tbody></table></div>
+</div></section>
+
+<section id="next"><div class="wrap grid">
+  <div class="l"><h2 class="rv">A college prototype, honest about its edges.</h2></div>
+  <div class="r">
+    <p class="rv">This version is built in C with file-based storage. Medical data is sensitive, so real hospital use would need encryption, access control and compliance work first.</p>
+    <ol class="flow" style="margin-top:24px">
+      <li class="rv"><div><b>Encryption and role-based access</b><br>Different permissions for patients, doctors, hospitals and admins.</div></li>
+      <li class="rv"><div><b>Real databases and the cloud</b><br>MySQL or PostgreSQL, with secure backup.</div></li>
+      <li class="rv"><div><b>Emergency access and access logs</b><br>Controlled access for professionals, with a record of who looked.</div></li>
+      <li class="rv"><div><b>Mobile apps and hospital integration</b><br>Android and iOS, plus clinics and labs using shared data standards.</div></li>
+      <li class="rv"><div><b>Indian-language support</b><br>So more people can use it in their own language.</div></li>
+    </ol>
+  </div>
+</div></section>
+
+<section id="team"><div class="wrap">
+  <h2 class="rv" style="max-width:16ch">Built at MITS, Gwalior.</h2>
+  <div class="team rv">
+    <div><b>Jasraj Baghel</b><span>BTCS26O1055, B.Tech CSE, Semester 1</span></div>
+    <div><b>Jay Verma</b><span>BTCS26O1058, B.Tech CSE, Semester 1</span></div>
+    <div><b>Smita Parte</b><span>Supervisor, Assistant Professor, CSE</span></div>
+  </div>
+  <p style="margin-top:32px;color:var(--mute)">Madhav Institute of Technology &amp; Science (Deemed to be University), Gwalior. Session July–Dec 2026.</p>
+</div></section>
+
+<footer><div class="wrap">SecureQR-Med: A Persistent Identity Framework for Encrypted, Interoperable Medical Record Management.</div></footer>
+
+<script>
+(function(){
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function hash(s){var x=2166136261;for(var i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var ID='SQM-12345',N=25,qr=document.getElementById('qr'),r=rng(hash(ID)),h='';
+function finder(y,x){
+  var o=[[0,0],[0,N-7],[N-7,0]];
+  for(var k=0;k<3;k++){var dy=y-o[k][0],dx=x-o[k][1];
+    if(dy>=0&&dy<7&&dx>=0&&dx<7){var e=dy==0||dy==6||dx==0||dx==6,c=dy>=2&&dy<=4&&dx>=2&&dx<=4;return e||c?1:0}
+    if(dy>=-1&&dy<=7&&dx>=-1&&dx<=7)return 0}
+  return null}
+for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+  var f=finder(y,x),on=f===null?r()>.52:f,i=document.createElement('i');
+  if(on){i.className='on';h+='1'}else h+='0';
+  var dd=Math.hypot(x-12,y-12)*22;i.style.setProperty('--d',Math.round(dd));qr.appendChild(i)}
+var fpv=hash(h).toString(16).toUpperCase().padStart(8,'0');
+document.getElementById('fp').textContent=fpv.slice(0,4)+'·'+fpv.slice(4);
+requestAnimationFrame(function(){requestAnimationFrame(function(){document.body.classList.add('go')})});
+
+var data=[
+ {d:'Dr. A. Sharma',t:'12 Aug 2026',n:'General checkup. Advised yearly blood panel.'},
+ {d:'Dr. R. Mehta',t:'03 Oct 2026',n:'Allergy follow-up. Antihistamine continued.'}];
+var more=[
+ {d:'Dr. S. Khan',t:'18 Nov 2026',n:'Eye test. Mild correction prescribed.'},
+ {d:'Dr. P. Verma',t:'24 Nov 2026',n:'Dental cleaning. No cavities.'},
+ {d:'Dr. A. Sharma',t:'26 Nov 2026',n:'Review visit. Reports normal.'}];
+var unlocked=false,list=document.getElementById('recs'),cnt=document.getElementById('cnt'),add=document.getElementById('add');
+function paint(){list.innerHTML='';data.forEach(function(v){var li=document.createElement('li');li.innerHTML='<b></b><span></span>';li.firstChild.textContent=v.d+' · '+v.t;li.lastChild.textContent=v.n;list.appendChild(li)});cnt.textContent=data.length;list.className='recs'+(unlocked?'':' locked')}
+paint();
+document.getElementById('pinf').addEventListener('submit',function(e){e.preventDefault();
+  var v=document.getElementById('pin').value,hint=document.getElementById('hint');
+  if(v==='1234'){unlocked=true;add.disabled=false;paint();hint.textContent='Unlocked. Add a visit and watch the fingerprint.'}
+  else{unlocked=false;add.disabled=true;paint();hint.textContent='Wrong PIN. Records stay hidden. Try 1234.'}});
+add.addEventListener('click',function(){
+  if(!unlocked||!more.length)return;data.push(more.shift());paint();
+  if(!more.length){add.disabled=true;add.textContent='No more sample visits'}});
+
+/* reveals + counters */
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;
+  e.target.classList.add('in');
+  var s=e.target.querySelector('[data-n]');if(s)count(s);io.unobserve(e.target)})},{rootMargin:'0px 0px -100px 0px'});
+document.querySelectorAll('.rv').forEach(function(el,i){el.style.transitionDelay=(i%4)*80+'ms';io.observe(el)});
+function count(el){var n=+el.dataset.n;if(reduce){el.textContent=n;return}
+  var t0=performance.now();(function f(t){var p=Math.min(1,(t-t0)/1100),k=1-Math.pow(1-p,4);el.textContent=Math.round(n*k);if(p<1)requestAnimationFrame(f)})(t0)}
+if(reduce)document.querySelectorAll('[data-n]').forEach(function(e){e.textContent=e.dataset.n});
+
+/* pointer details: desktop only */
+if(!reduce&&matchMedia('(hover:hover) and (pointer:fine)').matches){
+  var card=document.getElementById('card');
+  card.addEventListener('mousemove',function(e){var b=card.getBoundingClientRect(),px=(e.clientX-b.left)/b.width,py=(e.clientY-b.top)/b.height;
+    card.style.transform='perspective(900px) rotateY('+((px-.5)*7)+'deg) rotateX('+((.5-py)*7)+'deg)';
+    card.style.setProperty('--mx',px*100+'%');card.style.setProperty('--my',py*100+'%')});
+  card.addEventListener('mouseleave',function(){card.style.transition='transform 600ms cubic-bezier(.16,1,.3,1)';card.style.transform='';setTimeout(function(){card.style.transition=''},620)});
+  document.querySelectorAll('.mag').forEach(function(b){
+    b.addEventListener('mousemove',function(e){var r=b.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
+      if(Math.abs(x)<r.width/2+20)b.style.transform='translate('+x*.25+'px,'+y*.25+'px)'});
+    b.addEventListener('mouseleave',function(){b.style.transform=''})});
+  var dot=document.getElementById('dot');dot.classList.add('on');
+  addEventListener('mousemove',function(e){dot.style.transform='translate('+e.clientX+'px,'+e.clientY+'px)'});
+  document.querySelectorAll('a,button,input').forEach(function(el){
+    el.addEventListener('mouseenter',function(){dot.classList.add('big2')});el.addEventListener('mouseleave',function(){dot.classList.remove('big2')})});
+}
+})();
+</script>
+</body>
+</html>
